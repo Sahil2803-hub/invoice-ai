@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Invoice AI</title>
+
+<style>
+body {
+    font-family: Arial;
+    background: linear-gradient(135deg, #1e1e2f, #2c2c54);
+    color: white;
+    margin: 0;
+    padding: 20px;
+}
+
+/* Container */
+.container {
+    max-width: 1000px;
+    margin: auto;
+}
+
+/* Title */
+h1 {
+    text-align: center;
+    margin-bottom: 30px;
+}
+
+/* Cards */
+.card {
+    background: #2f2f4f;
+    padding: 20px;
+    margin-bottom: 20px;
+    border-radius: 15px;
+    text-align: center;
+}
+
+/* Button */
+button {
+    width: 200px;
+    height: 50px;
+    padding: 10px 20px;
+    margin-top: 10px;
+    background: #00c9a7;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+button:hover {
+    background: #00f5d4;
+}
+
+/* Slider */
+.slider {
+    display: flex;
+    overflow-x: auto;
+    gap: 20px;
+    padding: 10px;
+}
+
+/* Individual invoice card */
+.invoice-card {
+    min-width: 300px;
+    background: #1b1b2f;
+    padding: 15px;
+    border-radius: 10px;
+}
+
+/* Image */
+.invoice-card img {
+    width: 300px;
+    height: 400px;   /* LIMIT HEIGHT */
+    object-fit: contain; /* KEEP RATIO */
+    border-radius: 10px;
+    margin-bottom: 10px;
+    background: #111;    /* nice background for empty space */
+}
+
+/* Text */
+.details {
+    text-align: left;
+    font-size: 14px;
+}
+
+/* Scrollbar (nice look) */
+.slider::-webkit-scrollbar {
+    height: 8px;
+}
+
+.slider::-webkit-scrollbar-thumb {
+    background: #00c9a7;
+    border-radius: 10px;
+}
+</style>
+
+</head>
+<body>
+
+<div class="container">
+
+<h1>🚀 Invoice AI Dashboard</h1>
+
+<!-- Upload -->
+<div class="card">
+    <h2>📤 Upload Multiple Invoices</h2>
+    <input type="file" id="fileInput" multiple><br>
+    <button onclick="uploadFiles()">Upload & Process</button>
+</div>
+
+<!-- Slider -->
+<div class="card">
+    <h2>📄 Extracted Invoices</h2>
+    <div class="slider" id="slider">
+        No invoices yet...
+    </div>
+</div>
+
+<!-- Analytics -->
+<div class="card">
+    <h2>📊 Analytics Overview</h2>
+    <button onclick="loadAnalytics()">Load Analytics</button>
+
+    <div id="analytics" class="details" style="margin-top:15px;">
+        No analytics yet...
+    </div>
+</div>
+
+</div>
+
+<script>
+async function uploadFiles() {
+    const files = document.getElementById("fileInput").files;
+    const slider = document.getElementById("slider");
+
+    if (files.length === 0) {
+        alert("Select files first!");
+        return;
+    }
+
+    slider.innerHTML = "⏳ Processing...";
+
+    let content = "";
+
+    for (let file of files) {
+        const formData = new FormData();
+        formData.append("file", file);
+
+        try {
+            const res = await fetch("http://127.0.0.1:8000/upload", {
+                method: "POST",
+                body: formData
+            });
+
+            const data = await res.json();
+            const d = data.structured_data;
+
+            const imageURL = URL.createObjectURL(file);
+
+            content += `
+                <div class="invoice-card">
+                    <img src="${imageURL}">
+                    <div class="details">
+                        <b>Vendor:</b> ${d.vendor_name}<br>
+                        <b>Invoice No:</b> ${d.invoice_number}<br>
+                        <b>Date:</b> ${d.invoice_date}<br>
+                        <b>Total:</b> ₹ ${d.total_amount}<br>
+                        <b>Confidence:</b> ${d.confidence}
+                    </div>
+                </div>
+            `;
+
+        } catch (err) {
+            content += `
+                <div class="invoice-card">
+                    ❌ Error processing ${file.name}
+                </div>
+            `;
+        }
+    }
+
+    slider.innerHTML = content;
+}
+
+
+async function loadAnalytics() {
+    const res = await fetch("http://127.0.0.1:8000/analytics");
+    const data = await res.json();
+
+    let html = `
+    <div class="invoice-card">
+        <div class="details">
+            <b>Total Invoices:</b> ${data.total_invoices}<br>
+            <b>Total Spend:</b> ₹ ${data.total_spend}<br><br>
+            <b>Spend by Vendor:</b><br>
+`;
+
+for (let v in data.spend_by_vendor) {
+    html += `• ${v}: ₹ ${data.spend_by_vendor[v]}<br>`;
+}
+
+html += `</div></div>`;
+
+    document.getElementById("analytics").innerHTML = html;
+}
+</script>
+
+</body>
+</html>
